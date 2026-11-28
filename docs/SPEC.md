@@ -187,8 +187,9 @@ interface AgentAdapter {
   - 遇到 `result` 时：`status === "SUCCESS"` → `text = result.response`；否则报错，错误信息用 `result.error` 或 status
 - `--print-timeout` 不用传，由 CGX 自己的超时控制（超时就杀进程树）
 - `info()`：
-  - 用 `agy --version` 检测是否可用
-  - 模型列表来自 `agy models` 的输出（在回执里写明解析方式），每个模型的 `efforts` 固定为 `["low","medium","high","xhigh","max"]`
+  - 用 `agy --version` 检测是否可用（本机已安装：`%LOCALAPPDATA%\agy\bin\agy.exe`，版本 1.5.19，不在 PATH 里）
+  - 模型列表来自 `agy models` 的 stdout（已实测）：每行格式为 `<slug>\t<显示名>`，例如 `claude-opus-5-5-high\tClaude Opus 5.5 (High)`。stderr 里会有一行 "Fetching available models..."，忽略即可
+  - **思考强度已经编码在 slug 里**（`-low` / `-medium` / `-high` / `-xhigh` 后缀），所以 `efforts` 留空。如果 model 已经带有强度后缀，就**不要**再传 `--effort`；只有 model 为空或不带后缀时才传 `--effort`
   - 结果缓存 10 分钟；`agy models` 失败时返回空列表，前端允许手填模型名
 
 ### 5.3 claude_code / gemini_app（预留）

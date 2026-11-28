@@ -5,8 +5,8 @@
   "workspace": "",
   "updatedAt": "2026-11-28T00:00:00.000Z",
   "roles": [
-    { "id": "lead", "label": "主控", "color": "#D97757", "adapter": "antigravity", "model": "", "effort": "high" },
-    { "id": "gemini", "label": "方案官", "color": "#4C8BF5", "adapter": "antigravity", "model": "", "effort": "high" },
+    { "id": "lead", "label": "主控", "color": "#D97757", "adapter": "antigravity", "model": "claude-opus-5-5-high" },
+    { "id": "gemini", "label": "方案官", "color": "#4C8BF5", "adapter": "antigravity", "model": "gemini-4-neon-high" },
     { "id": "backend", "label": "后端工", "color": "#10A37F", "adapter": "codex", "model": "gpt-6.2-astra", "effort": "high" },
     { "id": "frontend", "label": "前端工", "color": "#14B8A6", "adapter": "codex", "model": "gpt-6.2-sol", "effort": "high" },
     { "id": "reviewer", "label": "审查官", "color": "#7C5CFF", "adapter": "codex", "model": "gpt-6.2-sol", "effort": "xhigh" }
@@ -69,7 +69,7 @@
       "config": { "command": "git push -u origin HEAD && (gh pr view || gh pr create --fill)", "confirm": false, "timeoutSec": 600 } },
 
     { "id": "review", "type": "agent", "title": "Codex 审查", "position": { "x": 1060, "y": 1400 },
-      "config": { "roleId": "reviewer", "mode": "read_only", "verdict": true, "timeoutSec": 1800,
+      "config": { "roleId": "reviewer", "mode": "full_access", "verdict": true, "timeoutSec": 1800,
         "prompt": "审查仓库 {{workspace}} 当前分支相对 main 的改动（git diff main...HEAD），只指出 P0/P1 级缺陷与严重隐患，逐条给出位置与修改建议。没有阻塞问题则判 PASS。" } },
 
     { "id": "ci", "type": "shell", "title": "自动检查", "position": { "x": 340, "y": 1550 },
