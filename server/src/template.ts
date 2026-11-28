@@ -2,7 +2,7 @@ import type { AgentConfig, CardNode, Run } from '@cgx/shared';
 
 export const outputVariable = /\{\{nodes\.([^{}\s]+?)\.output\}\}/g;
 export interface Relay {
-  brief(sourceNodeId: string, targetNodeId: string, rawText: string): Promise<string | null>;
+  brief(sourceNodeId: string, targetNodeId: string, rawText: string, run: Run): Promise<string | null>;
 }
 export async function renderPrompt(run: Run, card: CardNode, latest: (id: string) => string | undefined,
   relay?: Relay, log?: (line: string) => void) {
@@ -16,7 +16,7 @@ export async function renderPrompt(run: Run, card: CardNode, latest: (id: string
     const mode = run.workflow.edges.find(e => e.source === id && e.target === card.id)?.relayMode;
     if (raw !== undefined && (mode === 'relay' || mode === 'raw_plus_brief')) {
       let brief: string | null | undefined;
-      try { brief = await relay?.brief(id, card.id, raw); } catch { /* 转述失败时继续使用原文。 */ }
+      try { brief = await relay?.brief(id, card.id, raw, run); } catch { /* 转述失败时继续使用原文。 */ }
       if (brief) value = mode === 'relay' ? brief : brief + '\n\n---\n\n' + raw;
       else log?.('传话员未返回转述，使用 ' + id + ' 的原文');
     }

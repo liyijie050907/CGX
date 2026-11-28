@@ -1,0 +1,32 @@
+{
+  "name": "@cgx/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CGX 本地多 Agent 协作画布",
+  "author": "CGX",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "node scripts/desktop.mjs dev",
+    "build": "node scripts/desktop.mjs build"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "com.cgx.app",
+    "productName": "CGX",
+    "directories": { "output": "../release" },
+    "files": ["main.cjs", "package.json"],
+    "extraResources": [
+      { "from": "dist/server.mjs", "to": "server/server.mjs" },
+      { "from": "../shared/templates", "to": "shared/templates" },
+      { "from": "../web/dist", "to": "web/dist" },
+      { "from": "build/icon.png", "to": "icon.png" }
+    ],
+    "win": { "icon": "build/icon.ico", "target": ["nsis", "portable"] },
+    "nsis": { "artifactName": "CGX Setup ${version}.${ext}" },
+    "portable": { "artifactName": "CGX Portable ${version}.${ext}" }
+  }
+}

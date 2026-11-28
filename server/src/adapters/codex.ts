@@ -35,11 +35,24 @@ export async function codexModels(file = path.join(os.homedir(), '.codex', 'mode
     }));
   } catch { return []; }
 }
+async function codexFile() {
+  try {
+    await probe('codex', ['--version']);
+    return 'codex';
+  } catch {
+    if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+      const file = path.join(process.env.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe');
+      await probe(file, ['--version']);
+      return file;
+    }
+    throw new Error('找不到可用的 codex CLI');
+  }
+}
 export const codex: AgentAdapter = {
   id: 'codex',
   async info() {
     const base = { id: this.id, label: 'Codex', canWriteWorkspace: true, models: await codexModels() };
-    try { await probe('codex',['--version']); return { ...base, available: true }; }
+    try { await codexFile(); return { ...base, available: true }; }
     catch { return { ...base, available: false, reason: '找不到可用的 codex CLI' }; }
   },
   async run(req) {
@@ -56,7 +69,7 @@ export const codex: AgentAdapter = {
     const parser = codexParser(req.onLog);
     const tail: string[] = [];
     try {
-      const code = await runProcess('codex', args, { ...req, input: req.prompt,
+      const code = await runProcess(await codexFile(), args, { ...req, input: req.prompt,
         stdout: l => parser.line(l,true), stderr: l => { parser.line(l,false); tail.push(l); if (tail.length > 20) tail.shift(); } });
       if (code !== 0) throw new Error('Codex 退出码 ' + code);
       const text = await fs.readFile(output,'utf8');

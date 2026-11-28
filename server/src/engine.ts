@@ -51,10 +51,14 @@ export class Engine {
     return run.nodes[id];
   }
   list() { return [...this.runs.values()].reverse().map(summary).sort((a,b) => b.createdAt.localeCompare(a.createdAt)); }
-  create(workflow: Workflow, req: CreateRunRequest) {
+  checkCreate(workflow: Workflow, req: CreateRunRequest) {
     const workspace = req.workspace ?? workflow.workspace;
     const { errors } = validate(workflow, [], workspace);
     if (errors.length) throw new HttpError(400, errors.map(e => e.message).join('；'));
+    return workspace;
+  }
+  create(workflow: Workflow, req: CreateRunRequest) {
+    const workspace = this.checkCreate(workflow, req);
     const run: Run = { id: randomUUID(), workflowId: workflow.id, workflowName: workflow.name, workflow: structuredClone(workflow),
       input: req.input, workspace, status: 'running', createdAt: now(), updatedAt: now(), loopCounters: {},
       nodes: Object.fromEntries(workflow.nodes.map(n => [n.id, pending()])) };
@@ -204,9 +208,13 @@ export class Engine {
       delete this.dispatch.get(run.id)![id];
     }
   }
-  retry(run: Run,id: string,req: RetryRequest) {
+  checkRetry(run: Run,id: string) {
     const state = this.node(run,id);
     if (run.status === 'cancelled' || state.status !== 'failed') throw new HttpError(409,'只能重试失败的卡片');
+    return state;
+  }
+  retry(run: Run,id: string,req: RetryRequest) {
+    const state = this.checkRetry(run,id);
     run.nodes[id] = pending(state);
     run.nodes[id].attempts++;
     this.dispatch.get(run.id)![id] = { model: req.model, effort: req.effort };
@@ -215,15 +223,31 @@ export class Engine {
     this.wake();
     return run;
   }
-  decide(run: Run,id: string,req: DecisionRequest) {
+  checkDecision(run: Run,id: string,req: DecisionRequest) {
     const state = this.node(run,id);
     if (run.status === 'cancelled' || state.status !== 'waiting') throw new HttpError(409,'只能决定正在等待的卡片');
-    if (req.action === 'stop') return this.cancel(run);
     const card = run.workflow.nodes.find(n => n.id === id)!;
-    let edited: string | undefined;
     const invalid = () => new HttpError(400,'该决定或目标不适用于当前卡片');
+    if (req.action === 'stop' || req.action === 'approve') return card;
+    if (state.waitingReason === 'loop_exceeded') throw invalid();
+    if (state.waitingReason === 'confirm') {
+      if (req.action !== 'reject') throw invalid();
+    } else {
+      const config = card.config as GateConfig;
+      if (req.action === 'reject') {
+        const target = req.targetNodeId || config.defaultRejectTarget;
+        if (!target || target === id || !Object.hasOwn(run.nodes,target) || !downstream(run.workflow,target).has(id)) throw invalid();
+      } else if (req.action !== 'edit_approve' || !req.editedNodeId || req.editedNodeId !== config.editableNodeId
+        || typeof req.editedContent !== 'string') throw invalid();
+    }
+    return card;
+  }
+  decide(run: Run,id: string,req: DecisionRequest) {
+    const card = this.checkDecision(run,id,req);
+    const state = run.nodes[id];
+    if (req.action === 'stop') return this.cancel(run);
+    let edited: string | undefined;
     if (state.waitingReason === 'loop_exceeded') {
-      if (req.action !== 'approve') throw invalid();
       const inverse: Record<Verdict,Verdict> = { pass:'fail', fail:'pass', approved:'rejected', rejected:'approved' };
       Object.assign(state,{ status:'done', verdict: inverse[state.verdict!], finishedAt:now() });
       delete state.waitingReason;
@@ -234,22 +258,20 @@ export class Engine {
       } else if (req.action === 'reject') {
         Object.assign(state,{ status:'skipped', finishedAt:now() });
         delete state.waitingReason;
-      } else throw invalid();
+      }
     } else {
       const config = card.config as GateConfig;
       if (req.action === 'reject') {
-        const target = req.targetNodeId || config.defaultRejectTarget;
-        if (!target || target === id || !Object.hasOwn(run.nodes,target) || !downstream(run.workflow,target).has(id)) throw invalid();
+        const target = (req.targetNodeId || config.defaultRejectTarget)!;
         if (req.comment) run.nodes[target].feedback.push(req.comment);
         Object.assign(state,{ status:'done', verdict:'rejected', finishedAt:now() });
         delete state.waitingReason;
         this.reset(run,target);
       } else {
         if (req.action === 'edit_approve') {
-          edited = req.editedNodeId;
-          if (!edited || edited !== config.editableNodeId || typeof req.editedContent !== 'string') throw invalid();
-          this.store.saveArtifact(run,edited,req.editedContent,'human_edit');
-        } else if (req.action !== 'approve') throw invalid();
+          edited = req.editedNodeId!;
+          this.store.saveArtifact(run,edited,req.editedContent!,'human_edit');
+        }
         this.finish(run,card,'approved');
       }
     }
@@ -258,9 +280,12 @@ export class Engine {
     this.wake();
     return run;
   }
-  cancel(run: Run) {
-    if (run.status === 'cancelled') return run;
+  checkCancel(run: Run) {
     if (run.status === 'completed') throw new HttpError(409,'运行已经完成');
+  }
+  cancel(run: Run) {
+    this.checkCancel(run);
+    if (run.status === 'cancelled') return run;
     for (const [id,state] of Object.entries(run.nodes)) {
       this.jobs.get(this.key(run,id))?.controller.abort();
       if (state.status === 'running') Object.assign(state,{ status:'failed', error:'运行已取消', finishedAt:now() });

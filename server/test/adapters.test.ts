@@ -36,6 +36,12 @@ it('agy NDJSON 从嵌套事件读出会话、进度和最终回复',() => {
   expect(log).toEqual(['[tool_call/DONE] ls','[agent_response/DONE] 正文']);
   expect(p.finish()).toEqual({text:'完整回复',externalRef:'c-7',model:'gemini'});
 });
+it('agy init 优先读取顶层 conversation_id', () => {
+  const parser = agyParser(() => {});
+  parser.line('{"event":"init","conversation_id":"current","init":{"model":"gemini","conversation_id":"old"}}');
+  parser.line('{"event":"result","result":{"status":"SUCCESS","response":"完成"}}');
+  expect(parser.finish().externalRef).toBe('current');
+});
 it('agy 的失败 result 透传其错误',() => {
   const p = agyParser(() => {});
   p.line('{"event":"result","result":{"status":"ERROR","error":"授权过期"}}');

@@ -3,12 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "description": "CGX - 多 Agent 协作编排工具（本地自用）",
-  "workspaces": ["shared", "server", "web"],
+  "workspaces": ["shared", "server", "web", "desktop"],
   "scripts": {
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
-    "test": "npm test -w server"
+    "test": "npm test -w server",
+    "desktop:dev": "npm run build -w web && npm run dev -w desktop",
+    "desktop:build": "npm run build -w web && npm run build -w desktop"
   }
 }

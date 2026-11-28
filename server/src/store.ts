@@ -22,11 +22,11 @@ function idPart(id: string) {
 function readJson<T>(file: string): T {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
-function atomic(file: string, text: string) {
+export function atomic(file: string, text: string, mode?: number) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = file + '.' + randomUUID() + '.tmp';
   try {
-    fs.writeFileSync(tmp, text, 'utf8');
+    fs.writeFileSync(tmp, text, { encoding: 'utf8', mode });
     fs.renameSync(tmp, file);
   } finally {
     fs.rmSync(tmp, { force: true });
@@ -39,12 +39,12 @@ export type Dispatch = Record<string, DispatchOptions>;
 export class Store {
   private workflowsDir: string;
   private runsDir: string;
-  constructor(dataDir: string) {
+  constructor(readonly dataDir: string, templatesDir = path.join(rootDir, 'shared', 'templates')) {
     this.workflowsDir = path.join(dataDir, 'workflows');
     this.runsDir = path.join(dataDir, 'runs');
     for (const dir of [this.workflowsDir, this.runsDir]) fs.mkdirSync(dir, { recursive: true });
     if (!fs.readdirSync(this.workflowsDir).some(f => f.endsWith('.json'))) {
-      const dir = path.join(rootDir, 'shared', 'templates');
+      const dir = templatesDir;
       for (const name of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) {
         this.saveWorkflow(readJson<Workflow>(path.join(dir, name)));
       }
@@ -77,6 +77,9 @@ export class Store {
   }
   private artifactPath(run: Run, id: string, version: number) {
     return path.join(this.runsDir, idPart(run.id), 'artifacts', idPart(id) + '.v' + version);
+  }
+  briefPath(run: Run, source: string, target: string) {
+    return this.artifactPath(run, source, run.nodes[source].outputVersion) + '.brief-' + idPart(target) + '.md';
   }
   saveArtifact(run: Run, id: string, content: string, source: ArtifactVersion['source']) {
     const state = run.nodes[id];

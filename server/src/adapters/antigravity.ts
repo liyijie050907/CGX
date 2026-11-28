@@ -15,7 +15,7 @@ export function agyParser(log: AgentRequest['onLog']) {
     let e;
     try { e = JSON.parse(raw); } catch { log(raw); return; }
     if (e?.event === 'init') {
-      externalRef = e.init?.conversation_id;
+      externalRef = e.conversation_id ?? e.init?.conversation_id;
       model = e.init?.model;
     } else if (e?.event === 'step_update' && e.step_update) {
       const s = e.step_update;

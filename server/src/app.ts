@@ -5,6 +5,7 @@ import Fastify, { type FastifyReply } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import type { CreateRunRequest, DecisionRequest, GlobalEvent, RetryRequest, RunEvent, Workflow, WorkflowSummary } from '@cgx/shared';
 import { Engine } from './engine.js';
+import { registerRelay, RelayService } from './relay/api.js';
 import { defaultAdapters } from './adapters/registry.js';
 import type { AgentAdapter } from './adapters/types.js';
 import { Store, HttpError, rootDir } from './store.js';
@@ -12,18 +13,21 @@ import type { Relay } from './template.js';
 import { validate } from './validate.js';
 import { workflowBody, createBody, decisionBody, retryBody } from './schema.js';
 
-export interface AppOptions { dataDir?: string; webDist?: string; adapters?: AgentAdapter[]; relay?: Relay; maxConcurrency?: number }
+export interface AppOptions { dataDir?: string; webDist?: string; templatesDir?: string; adapters?: AgentAdapter[]; relay?: Relay; maxConcurrency?: number }
 type Id = { Params: { id: string } };
 type NodeId = { Params: { id: string; nodeId: string } };
 export function buildApp(opts: AppOptions = {}) {
   const app = Fastify({ ajv: { customOptions: { coerceTypes: false } } });
-  const store = new Store(path.resolve(opts.dataDir ?? process.env.CGX_DATA_DIR ?? path.join(rootDir,'data')));
+  const store = new Store(path.resolve(opts.dataDir ?? process.env.CGX_DATA_DIR ?? path.join(rootDir,'data')),opts.templatesDir);
   const adapters = opts.adapters ?? defaultAdapters();
   const infos = () => Promise.all(adapters.map(a => a.info()));
-  const engine = new Engine(store,adapters,opts.relay,opts.maxConcurrency);
+  const service = new RelayService(store);
+  const engine = new Engine(store,adapters,opts.relay ?? service,opts.maxConcurrency);
+  const stopRelay = registerRelay(app,engine,service);
   const streams = new Set<ServerResponse>();
   app.addHook('preClose', async () => {
     for (const stream of streams) stream.end();
+    await stopRelay();
     await engine.close();
   });
   app.setErrorHandler((err: Error & { statusCode?: number },_req,reply) =>
