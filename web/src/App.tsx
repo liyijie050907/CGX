@@ -305,6 +305,7 @@ export default function App() {
         {mode === 'run' && activeRun && (
           <div className="topbar__actions">
             <span className={`run-pill rs-${activeRun.status}`}>{RUN_STATUS_LABEL[activeRun.status]}</span>
+            {activeRun.workflowId !== wf.id && <span className="tag">流程：{activeRun.workflowName}</span>}
             <span className="muted run-input" title={activeRun.input}>{activeRun.input}</span>
             {(activeRun.status === 'running' || activeRun.status === 'waiting_human') && (
               <button className="btn btn--sm btn--ghost" onClick={cancelRun}>取消运行</button>
