@@ -156,7 +156,8 @@ interface AgentAdapter {
              [-m <model>] [-c model_reasoning_effort="<effort>"] [-c service_tier="priority"（speed=fast 时）]
              [-C <cwd>] -o <临时文件> -
   ```
-- `mode` 的映射：`read_only` → `-s read-only`；`workspace_write` → `-s workspace-write`
+- `mode` 的映射：`read_only` → `-s read-only`；`workspace_write` → `-s workspace-write`；`full_access` → `--dangerously-bypass-approvals-and-sandbox`（不再传 `-s`）
+- ⚠️ 已实测：在本机，`workspace-write` 沙箱里执行任何命令都会失败，报错 `app runtime provisioning service is unavailable`；`full_access` 可以正常运行。如果 stderr 或 JSONL 里出现这段报错，错误信息要附上提示："Codex 沙箱不可用，请把这张卡片的权限改为『完全权限』"
 - stdout 是 JSONL：
   - 每一行都写进日志
   - `thread.started` 中的 `thread_id` 记为 `externalRef`
@@ -174,7 +175,10 @@ interface AgentAdapter {
   ```
   agy --input-format stream-json --output-format stream-json [--model <model>] [--effort <effort>] [--mode accept-edits]
   ```
-  - `--mode accept-edits` 只在 `mode = workspace_write` 时加；`read_only` 用默认模式。默认模式下，写文件、执行命令这类需要审批的操作在无头模式里会被自动拒绝
+  - `mode` 的映射：
+    - `read_only` → 默认模式。默认模式下，写文件、执行命令这类需要审批的操作在无头模式里会被自动拒绝
+    - `workspace_write` → `--mode accept-edits`
+    - `full_access` → `--dangerously-skip-permissions`
   - `cwd` = workspace（有设置时）
 - 提示词从 stdin 写入一行 `{"event":"user","message":{"content":"<prompt>"}}`，然后**关闭 stdin**
 - 读取 stdout 的 NDJSON：
@@ -202,7 +206,7 @@ interface AgentAdapter {
 - **警告**：
   - 有从 `start` 不可达的卡片
   - 适配器当前不可用
-  - `workspace_write` 卡片没有 workspace
+  - `workspace_write` 或 `full_access` 卡片没有 workspace
   - 提示词引用的卡片不是当前卡片的上游
 
 ## 7. 安全

@@ -51,11 +51,11 @@
         "prompt": "根据定稿设计稿，输出给 Codex 的《派活单》（前后端都由 Codex 实现）：\n1. 接口契约（路径、参数、返回、错误码）\n2. 数据结构\n3. 前端页面与交互要求\n4. 验收标准（可执行、可测试）\n5. 允许改动的目录范围与禁止事项\n6. 回执格式（改了哪些文件、实现说明、自测结果、遗留问题）\n\n{{nodes.revise.output}}" } },
 
     { "id": "backend", "type": "agent", "title": "写成块的后端", "position": { "x": 1060, "y": 900 },
-      "config": { "roleId": "backend", "mode": "workspace_write", "verdict": false, "timeoutSec": 3600,
+      "config": { "roleId": "backend", "mode": "full_access", "verdict": false, "timeoutSec": 3600,
         "prompt": "在仓库 {{workspace}} 中工作。如果当前在 main 分支，先创建并切换到新分支 feat/<简短英文名>。\n严格按下面的《派活单》实现后端并编写测试，跑通测试后提交 commit。最终回复给出《后端回执》：改了哪些文件、实现说明、自测结果、遗留问题。\n\n{{nodes.spec.output}}" } },
 
     { "id": "frontend", "type": "agent", "title": "写前端、联调、跑测试", "position": { "x": 1060, "y": 1050 },
-      "config": { "roleId": "frontend", "mode": "workspace_write", "verdict": false, "timeoutSec": 3600,
+      "config": { "roleId": "frontend", "mode": "full_access", "verdict": false, "timeoutSec": 3600,
         "prompt": "在仓库 {{workspace}} 的当前分支上：\n1. 按派活单和定稿设计稿实现前端\n2. 对照后端回执完成联调\n3. 运行全部测试并提交 commit\n如果有打回意见，前端和后端的问题都要一并修复。\n最终回复给出《前端回执》：改了哪些文件、实现说明、自测结果、遗留问题。\n\n## 派活单\n{{nodes.spec.output}}\n\n## 定稿设计稿\n{{nodes.revise.output}}\n\n## 后端回执\n{{nodes.backend.output}}" } },
 
     { "id": "diff", "type": "shell", "title": "导出改动", "position": { "x": 700, "y": 1150 },

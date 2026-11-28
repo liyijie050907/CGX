@@ -58,7 +58,9 @@ export interface AgentConfig {
    *  {{workspace}}            目标仓库路径
    *  {{nodes.<nodeId>.output}} 某卡片最新产出 */
   prompt: string;
-  mode: 'read_only' | 'workspace_write';
+  /** read_only = 只读；workspace_write = 可改工作区（走应用自带沙箱）；
+   *  full_access = 完全权限（关闭应用沙箱、自动批准所有操作） */
+  mode: 'read_only' | 'workspace_write' | 'full_access';
   /** true：要求产出最后一行为 "VERDICT: PASS" 或 "VERDICT: FAIL"，用于条件连线 */
   verdict: boolean;
   timeoutSec: number;  // 默认 1800
