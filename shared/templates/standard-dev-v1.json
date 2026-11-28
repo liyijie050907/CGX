@@ -1,0 +1,116 @@
+{
+  "id": "standard-dev-v1",
+  "name": "标准研发流程 v1",
+  "description": "需求 → 双方独立出方案 → 逐条对比合成 → 拍板 → 设计稿与评审 → 派活单 → Codex 写后端、写前端 → 主控审查改动（最多2轮）→ PR → Codex 审查（最多2轮）→ CI → 发布前确认 → 合并 → 发布 → 核实线上。主控只出方案和审查，所有代码由 Codex 完成。",
+  "workspace": "",
+  "updatedAt": "2026-11-28T00:00:00.000Z",
+  "roles": [
+    { "id": "lead", "label": "主控", "color": "#D97757", "adapter": "antigravity", "model": "", "effort": "high" },
+    { "id": "gemini", "label": "方案官", "color": "#4C8BF5", "adapter": "antigravity", "model": "", "effort": "high" },
+    { "id": "backend", "label": "后端工", "color": "#10A37F", "adapter": "codex", "model": "gpt-6.2-astra", "effort": "high" },
+    { "id": "frontend", "label": "前端工", "color": "#14B8A6", "adapter": "codex", "model": "gpt-6.2-sol", "effort": "high" },
+    { "id": "reviewer", "label": "审查官", "color": "#7C5CFF", "adapter": "codex", "model": "gpt-6.2-sol", "effort": "xhigh" }
+  ],
+  "nodes": [
+    { "id": "start", "type": "start", "title": "说出需求", "position": { "x": 0, "y": 0 },
+      "config": { "placeholder": "用一句话或一段话描述你要做什么…" } },
+
+    { "id": "understand", "type": "agent", "title": "理解需求", "position": { "x": 340, "y": 0 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "用户需求：\n{{input}}\n\n目标仓库：{{workspace}}\n\n请理解需求，必要时查阅代码、数据和线上现状，输出《需求理解包》：\n1. 需求复述与目标\n2. 现状（相关代码、数据、线上情况）\n3. 约束与边界\n4. 需要澄清的问题（如有）" } },
+
+    { "id": "planA", "type": "agent", "title": "出方案 A", "position": { "x": 340, "y": 150 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "基于以下《需求理解包》，独立给出一份完整方案（目标、整体设计、关键决策与取舍、实施步骤、风险）。\n\n{{nodes.understand.output}}" } },
+
+    { "id": "planB", "type": "agent", "title": "独立出方案 B", "position": { "x": 700, "y": 150 },
+      "config": { "roleId": "gemini", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "基于以下《需求理解包》，独立给出一份完整方案（目标、整体设计、关键决策与取舍、实施步骤、风险）。重点关注架构简洁性、交互体验和容易被忽略的盲区。\n\n{{nodes.understand.output}}" } },
+
+    { "id": "merge", "type": "agent", "title": "逐条对比、合成一份", "position": { "x": 340, "y": 300 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "下面是两份互相独立的方案。请逐条对比并合成一份最终方案。\n必须包含《采纳对照表》：每一条写明 采纳自 A / B / 新增，以及没采纳的一方为什么没采纳。\n\n## 方案 A\n{{nodes.planA.output}}\n\n## 方案 B\n{{nodes.planB.output}}" } },
+
+    { "id": "gate1", "type": "gate", "title": "拍板", "position": { "x": 0, "y": 450 },
+      "config": { "message": "请审阅合成方案。可直接改合成稿后通过，或写意见打回重合成。", "showNodeIds": ["planA", "planB", "merge"], "editableNodeId": "merge", "defaultRejectTarget": "merge" } },
+
+    { "id": "design", "type": "agent", "title": "出设计稿", "position": { "x": 340, "y": 600 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "根据已拍板的方案输出设计稿：页面结构、状态流转、交互细节、核心文案。\n\n{{nodes.merge.output}}" } },
+
+    { "id": "ux", "type": "agent", "title": "审交互和文案", "position": { "x": 700, "y": 600 },
+      "config": { "roleId": "gemini", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "以挑剔的产品体验专家视角审查下面的设计稿，至少指出 5 个问题，按优先级列出修改建议（交互逻辑、边界状态、文案）。\n\n{{nodes.design.output}}" } },
+
+    { "id": "revise", "type": "agent", "title": "取舍、改稿", "position": { "x": 340, "y": 750 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "结合评审意见做取舍并输出定稿设计稿，末尾列出未采纳的意见及原因。\n\n## 原设计稿\n{{nodes.design.output}}\n\n## 评审意见\n{{nodes.ux.output}}" } },
+
+    { "id": "spec", "type": "agent", "title": "定接口和验收标准（派活单）", "position": { "x": 340, "y": 900 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": false, "timeoutSec": 1800,
+        "prompt": "根据定稿设计稿，输出给 Codex 的《派活单》（前后端都由 Codex 实现）：\n1. 接口契约（路径、参数、返回、错误码）\n2. 数据结构\n3. 前端页面与交互要求\n4. 验收标准（可执行、可测试）\n5. 允许改动的目录范围与禁止事项\n6. 回执格式（改了哪些文件、实现说明、自测结果、遗留问题）\n\n{{nodes.revise.output}}" } },
+
+    { "id": "backend", "type": "agent", "title": "写成块的后端", "position": { "x": 1060, "y": 900 },
+      "config": { "roleId": "backend", "mode": "workspace_write", "verdict": false, "timeoutSec": 3600,
+        "prompt": "在仓库 {{workspace}} 中工作。如果当前在 main 分支，先创建并切换到新分支 feat/<简短英文名>。\n严格按下面的《派活单》实现后端并编写测试，跑通测试后提交 commit。最终回复给出《后端回执》：改了哪些文件、实现说明、自测结果、遗留问题。\n\n{{nodes.spec.output}}" } },
+
+    { "id": "frontend", "type": "agent", "title": "写前端、联调、跑测试", "position": { "x": 1060, "y": 1050 },
+      "config": { "roleId": "frontend", "mode": "workspace_write", "verdict": false, "timeoutSec": 3600,
+        "prompt": "在仓库 {{workspace}} 的当前分支上：\n1. 按派活单和定稿设计稿实现前端\n2. 对照后端回执完成联调\n3. 运行全部测试并提交 commit\n如果有打回意见，前端和后端的问题都要一并修复。\n最终回复给出《前端回执》：改了哪些文件、实现说明、自测结果、遗留问题。\n\n## 派活单\n{{nodes.spec.output}}\n\n## 定稿设计稿\n{{nodes.revise.output}}\n\n## 后端回执\n{{nodes.backend.output}}" } },
+
+    { "id": "diff", "type": "shell", "title": "导出改动", "position": { "x": 700, "y": 1150 },
+      "config": { "command": "git --no-pager log --oneline main..HEAD && git --no-pager diff main...HEAD --stat && git --no-pager diff main...HEAD", "confirm": false, "timeoutSec": 300 } },
+
+    { "id": "check", "type": "agent", "title": "读改动、对照验收", "position": { "x": 340, "y": 1250 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": true, "timeoutSec": 1800,
+        "prompt": "对照派活单的验收标准，审查 Codex 的改动与回执。逐条列出：满足 / 不满足 / 存疑，不满足的给出具体修改要求。全部满足则判 PASS，否则判 FAIL。\n\n## 派活单\n{{nodes.spec.output}}\n\n## 后端回执\n{{nodes.backend.output}}\n\n## 前端回执\n{{nodes.frontend.output}}\n\n## 改动（git diff）\n{{nodes.diff.output}}" } },
+
+    { "id": "pr", "type": "shell", "title": "开合并请求", "position": { "x": 340, "y": 1400 },
+      "config": { "command": "git push -u origin HEAD && (gh pr view || gh pr create --fill)", "confirm": false, "timeoutSec": 600 } },
+
+    { "id": "review", "type": "agent", "title": "Codex 审查", "position": { "x": 1060, "y": 1400 },
+      "config": { "roleId": "reviewer", "mode": "read_only", "verdict": true, "timeoutSec": 1800,
+        "prompt": "审查仓库 {{workspace}} 当前分支相对 main 的改动（git diff main...HEAD），只指出 P0/P1 级缺陷与严重隐患，逐条给出位置与修改建议。没有阻塞问题则判 PASS。" } },
+
+    { "id": "ci", "type": "shell", "title": "自动检查", "position": { "x": 340, "y": 1550 },
+      "config": { "command": "gh pr checks --watch", "confirm": false, "timeoutSec": 3600 } },
+
+    { "id": "gate2", "type": "gate", "title": "发布前确认", "position": { "x": 0, "y": 1700 },
+      "config": { "message": "主控验收、Codex 审查与自动检查均已完成，确认后将合并并发布。", "showNodeIds": ["check", "review", "ci"], "defaultRejectTarget": "frontend" } },
+
+    { "id": "mergepr", "type": "shell", "title": "合并", "position": { "x": 340, "y": 1700 },
+      "config": { "command": "gh pr merge --squash --delete-branch", "confirm": false, "timeoutSec": 600 } },
+
+    { "id": "deploy", "type": "shell", "title": "发布", "position": { "x": 340, "y": 1850 },
+      "config": { "command": "echo 请在此卡片填写你的发布命令", "confirm": true, "timeoutSec": 1800 } },
+
+    { "id": "verify", "type": "agent", "title": "核实线上", "position": { "x": 340, "y": 2000 },
+      "config": { "roleId": "lead", "mode": "read_only", "verdict": true, "timeoutSec": 1800,
+        "prompt": "按派活单中的验收标准核实线上是否正常（只读检查），输出《上线核实报告》。\n\n## 派活单\n{{nodes.spec.output}}\n\n## 发布输出\n{{nodes.deploy.output}}" } }
+  ],
+  "edges": [
+    { "id": "e1", "source": "start", "target": "understand", "kind": "next", "condition": "always" },
+    { "id": "e2", "source": "understand", "target": "planA", "kind": "next", "condition": "always" },
+    { "id": "e3", "source": "understand", "target": "planB", "kind": "next", "condition": "always", "label": "各出一份（互不可见）" },
+    { "id": "e4", "source": "planA", "target": "merge", "kind": "next", "condition": "always" },
+    { "id": "e5", "source": "planB", "target": "merge", "kind": "next", "condition": "always" },
+    { "id": "e6", "source": "merge", "target": "gate1", "kind": "next", "condition": "always" },
+    { "id": "e7", "source": "gate1", "target": "design", "kind": "next", "condition": "approved" },
+    { "id": "e8", "source": "design", "target": "ux", "kind": "next", "condition": "always" },
+    { "id": "e9", "source": "ux", "target": "revise", "kind": "next", "condition": "always" },
+    { "id": "e10", "source": "revise", "target": "spec", "kind": "next", "condition": "always" },
+    { "id": "e11", "source": "spec", "target": "backend", "kind": "next", "condition": "always", "label": "派活单" },
+    { "id": "e12", "source": "backend", "target": "frontend", "kind": "next", "condition": "always", "label": "后端回执" },
+    { "id": "e13", "source": "frontend", "target": "diff", "kind": "next", "condition": "always" },
+    { "id": "e14", "source": "diff", "target": "check", "kind": "next", "condition": "always" },
+    { "id": "e15", "source": "check", "target": "frontend", "kind": "loop", "condition": "fail", "maxRounds": 2, "label": "不满足验收，最多2轮" },
+    { "id": "e16", "source": "check", "target": "pr", "kind": "next", "condition": "pass" },
+    { "id": "e17", "source": "pr", "target": "review", "kind": "next", "condition": "pass" },
+    { "id": "e18", "source": "review", "target": "frontend", "kind": "loop", "condition": "fail", "maxRounds": 2, "label": "有问题，最多2轮" },
+    { "id": "e19", "source": "review", "target": "ci", "kind": "next", "condition": "pass" },
+    { "id": "e20", "source": "ci", "target": "gate2", "kind": "next", "condition": "pass" },
+    { "id": "e21", "source": "gate2", "target": "mergepr", "kind": "next", "condition": "approved" },
+    { "id": "e22", "source": "mergepr", "target": "deploy", "kind": "next", "condition": "pass" },
+    { "id": "e23", "source": "deploy", "target": "verify", "kind": "next", "condition": "pass" }
+  ]
+}

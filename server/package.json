@@ -1,0 +1,25 @@
+{
+  "name": "@cgx/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cgx/shared": "0.1.0",
+    "@fastify/static": "^8.0.0",
+    "execa": "^9.5.0",
+    "fastify": "^5.2.0",
+    "tree-kill": "^1.2.2",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
