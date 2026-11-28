@@ -62,7 +62,9 @@ export default function RelayChat({ runId, incoming, onOpenSettings, onError }: 
     if (!m.intent) return;
     try {
       const res = ok ? await api.confirmIntent(m.intent.id) : await api.dismissIntent(m.intent.id);
-      upsert([{ ...m, intent: { ...m.intent, status: ok ? 'confirmed' : 'dismissed' } }, res]);
+      upsert([res]);
+      // 以后端记录的最终 intent 状态为准（执行时状态已变化会记为 failed）
+      upsert(await api.relayMessages());
     } catch (e) { onError((e as Error).message); }
   };
 
